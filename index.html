@@ -3,9 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ストップウォッチ</title>
+  <title>Stopwatch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --accent: #a78bfa;
+      --accent2: #818cf8;
+      --red: #f87171;
+      --green: #34d399;
+      --bg: #080810;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+    }
 
     body {
       min-height: 100vh;
@@ -13,141 +26,355 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #0f0f1a;
-      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      font-family: 'Inter', system-ui, sans-serif;
       color: #fff;
+      overflow-x: hidden;
     }
 
-    h1 {
-      font-size: 1.2rem;
-      letter-spacing: 0.3em;
+    /* ── 背景グロー ── */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -20vh;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 70vw;
+      height: 70vw;
+      max-width: 700px;
+      max-height: 700px;
+      background: radial-gradient(ellipse, rgba(124,58,237,0.18) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      width: min(480px, 94vw);
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 2.5rem 2rem 2rem;
+      backdrop-filter: blur(20px);
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.04) inset,
+        0 32px 80px rgba(0,0,0,0.6);
+    }
+
+    /* ── ヘッダー ── */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 2.2rem;
+    }
+
+    .header-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    .header-dot.stopped { background: #555; box-shadow: none; animation: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.5; transform: scale(0.7); }
+    }
+
+    .header h1 {
+      font-size: 0.78rem;
+      letter-spacing: 0.25em;
       text-transform: uppercase;
-      color: #888;
-      margin-bottom: 2.5rem;
+      color: #666;
+      font-weight: 400;
     }
 
+    /* ── 円形プログレス ── */
+    .ring-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 2rem;
+      position: relative;
+    }
+
+    .ring-svg {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: rgba(255,255,255,0.06);
+      stroke-width: 3;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: url(#ringGrad);
+      stroke-width: 3;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.1s linear;
+    }
+
+    /* ── 数字表示 ── */
     .display {
-      font-size: clamp(3rem, 12vw, 6rem);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.05em;
-      color: #e8e8ff;
-      text-shadow: 0 0 40px rgba(130, 100, 255, 0.5);
-      margin-bottom: 2.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 200px;
+      height: 200px;
+    }
+
+    .display-time {
+      font-family: 'DM Mono', monospace;
+      font-size: 3.4rem;
       font-weight: 300;
+      letter-spacing: 0.04em;
+      color: #f0f0ff;
+      text-shadow: 0 0 30px rgba(167,139,250,0.4);
+      line-height: 1;
     }
 
-    .display .ms {
-      font-size: 0.55em;
-      color: #aaa;
+    .display-ms {
+      font-family: 'DM Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 300;
+      color: #666;
+      margin-top: 0.3rem;
+      letter-spacing: 0.1em;
     }
 
+    .display-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      color: #444;
+      text-transform: uppercase;
+      margin-top: 0.5rem;
+    }
+
+    /* ── ボタン ── */
     .controls {
       display: flex;
-      gap: 1.2rem;
-      margin-bottom: 2.5rem;
+      align-items: center;
+      justify-content: center;
+      gap: 1.4rem;
+      margin-bottom: 2rem;
     }
 
-    button {
-      width: 80px;
-      height: 80px;
-      border-radius: 50%;
+    .btn {
       border: none;
-      font-size: 0.85rem;
-      font-weight: 600;
-      letter-spacing: 0.05em;
       cursor: pointer;
-      transition: transform 0.1s, box-shadow 0.1s;
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      transition: transform 0.12s, box-shadow 0.12s, background 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    button:active { transform: scale(0.93); }
+    .btn:active { transform: scale(0.91) !important; }
 
-    #btn-start {
-      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+    .btn-main {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      font-size: 0.85rem;
+      background: linear-gradient(145deg, #7c3aed, #4f46e5);
       color: #fff;
-      box-shadow: 0 4px 20px rgba(124, 58, 237, 0.5);
+      box-shadow:
+        0 0 0 6px rgba(124,58,237,0.12),
+        0 8px 24px rgba(124,58,237,0.45);
     }
 
-    #btn-start.running {
-      background: linear-gradient(135deg, #dc2626, #b91c1c);
-      box-shadow: 0 4px 20px rgba(220, 38, 38, 0.5);
+    .btn-main:hover {
+      transform: scale(1.05);
+      box-shadow:
+        0 0 0 8px rgba(124,58,237,0.16),
+        0 12px 32px rgba(124,58,237,0.55);
     }
 
-    #btn-lap {
-      background: rgba(255,255,255,0.08);
-      color: #ccc;
-      border: 1px solid rgba(255,255,255,0.15);
+    .btn-main.running {
+      background: linear-gradient(145deg, #dc2626, #b91c1c);
+      box-shadow:
+        0 0 0 6px rgba(220,38,38,0.12),
+        0 8px 24px rgba(220,38,38,0.4);
+    }
+    .btn-main.running:hover {
+      box-shadow:
+        0 0 0 8px rgba(220,38,38,0.16),
+        0 12px 32px rgba(220,38,38,0.5);
     }
 
-    #btn-reset {
-      background: rgba(255,255,255,0.08);
-      color: #ccc;
-      border: 1px solid rgba(255,255,255,0.15);
+    .btn-sub {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      font-size: 0.72rem;
+      background: var(--surface);
+      color: #999;
+      border: 1px solid var(--border);
+    }
+
+    .btn-sub:hover { background: rgba(255,255,255,0.08); color: #ddd; transform: scale(1.04); }
+
+    /* ── ラップリスト ── */
+    .laps-header {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 0.5rem 0.5rem;
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #444;
     }
 
     .laps {
-      width: min(420px, 90vw);
-      max-height: 280px;
+      max-height: 230px;
       overflow-y: auto;
       scrollbar-width: thin;
-      scrollbar-color: #444 transparent;
+      scrollbar-color: #333 transparent;
     }
-
-    .laps::-webkit-scrollbar { width: 4px; }
-    .laps::-webkit-scrollbar-thumb { background: #444; border-radius: 2px; }
+    .laps::-webkit-scrollbar { width: 3px; }
+    .laps::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
 
     .lap-item {
-      display: flex;
-      justify-content: space-between;
-      padding: 0.55rem 0.75rem;
-      border-bottom: 1px solid rgba(255,255,255,0.07);
-      font-size: 0.95rem;
+      display: grid;
+      grid-template-columns: 2.5rem 1fr 1fr 1fr;
+      align-items: center;
+      padding: 0.6rem 0.5rem;
+      border-radius: 10px;
+      font-size: 0.85rem;
       font-variant-numeric: tabular-nums;
-      animation: fadeIn 0.2s ease;
+      font-family: 'DM Mono', monospace;
+      transition: background 0.15s;
+      animation: slideIn 0.2s ease;
     }
 
-    .lap-item:first-child { border-top: 1px solid rgba(255,255,255,0.07); }
-    .lap-item .lap-no { color: #888; }
-    .lap-item .lap-split { color: #aaa; font-size: 0.85em; }
-    .lap-item .lap-time { color: #e8e8ff; }
+    .lap-item:hover { background: rgba(255,255,255,0.04); }
 
-    .lap-item.fastest .lap-time { color: #34d399; }
-    .lap-item.slowest  .lap-time { color: #f87171; }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-6px); }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
       to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .lap-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px; height: 22px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.06);
+      font-size: 0.65rem;
+      color: #555;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .lap-item.fastest .lap-badge { background: rgba(52,211,153,0.15); color: var(--green); }
+    .lap-item.slowest  .lap-badge { background: rgba(248,113,113,0.15); color: var(--red); }
+
+    .lap-split { color: #555; font-size: 0.8rem; text-align: right; }
+    .lap-total { color: #aaa; text-align: right; }
+    .lap-tag   { text-align: right; }
+
+    .tag {
+      display: inline-block;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .tag-fast { background: rgba(52,211,153,0.15); color: var(--green); }
+    .tag-slow { background: rgba(248,113,113,0.15); color: var(--red); }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 1.5rem 0 1rem;
+    }
+
+    .empty-laps {
+      text-align: center;
+      color: #333;
+      font-size: 0.8rem;
+      padding: 1.5rem 0;
+      letter-spacing: 0.1em;
     }
   </style>
 </head>
 <body>
-  <h1>Stopwatch</h1>
+  <div class="card">
+    <div class="header">
+      <div class="header-dot stopped" id="status-dot"></div>
+      <h1>Stopwatch</h1>
+    </div>
 
-  <div class="display">
-    <span id="time">00:00</span><span class="ms">.<span id="ms">00</span></span>
+    <div class="ring-wrap">
+      <svg class="ring-svg" width="220" height="220" viewBox="0 0 220 220">
+        <defs>
+          <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#7c3aed"/>
+            <stop offset="100%" stop-color="#818cf8"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring-track" cx="110" cy="110" r="102" />
+        <circle class="ring-progress" id="ring" cx="110" cy="110" r="102"
+          stroke-dasharray="641" stroke-dashoffset="641"
+          transform="rotate(-90 110 110)" />
+      </svg>
+      <div class="display">
+        <div class="display-time" id="time">00:00</div>
+        <div class="display-ms"><span id="ms">00</span></div>
+        <div class="display-label" id="display-label">Ready</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-sub" id="btn-lap">Lap</button>
+      <button class="btn btn-main" id="btn-start">Start</button>
+      <button class="btn btn-sub" id="btn-reset">Reset</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="laps-header" id="laps-header" style="display:none">
+      <span>#</span>
+      <span style="text-align:right; flex:1">Split</span>
+      <span style="text-align:right; flex:1">Total</span>
+      <span style="text-align:right; flex:1"></span>
+    </div>
+    <div class="laps" id="laps">
+      <div class="empty-laps" id="empty-msg">No laps yet</div>
+    </div>
   </div>
-
-  <div class="controls">
-    <button id="btn-lap">Lap</button>
-    <button id="btn-start">Start</button>
-    <button id="btn-reset">Reset</button>
-  </div>
-
-  <div class="laps" id="laps"></div>
 
   <script>
     let startTime = 0;
     let elapsed = 0;
     let rafId = null;
     let running = false;
-    let lapStart = 0;
     const laps = [];
 
-    const btnStart = document.getElementById('btn-start');
-    const btnLap   = document.getElementById('btn-lap');
-    const btnReset = document.getElementById('btn-reset');
-    const timeEl   = document.getElementById('time');
-    const msEl     = document.getElementById('ms');
-    const lapsEl   = document.getElementById('laps');
+    const btnStart   = document.getElementById('btn-start');
+    const btnLap     = document.getElementById('btn-lap');
+    const btnReset   = document.getElementById('btn-reset');
+    const timeEl     = document.getElementById('time');
+    const msEl       = document.getElementById('ms');
+    const lapsEl     = document.getElementById('laps');
+    const ringEl     = document.getElementById('ring');
+    const dotEl      = document.getElementById('status-dot');
+    const labelEl    = document.getElementById('display-label');
+    const lapsHeader = document.getElementById('laps-header');
+    const emptyMsg   = document.getElementById('empty-msg');
+
+    const CIRCUMFERENCE = 641;
 
     function fmt(ms) {
       const totalSec = Math.floor(ms / 1000);
@@ -160,30 +387,49 @@
       };
     }
 
+    function updateRing(ms) {
+      const sec = (ms / 1000) % 60;
+      const offset = CIRCUMFERENCE - (sec / 60) * CIRCUMFERENCE;
+      ringEl.style.strokeDashoffset = offset;
+    }
+
     function tick() {
       elapsed = Date.now() - startTime;
       const { time, cs } = fmt(elapsed);
       timeEl.textContent = time;
       msEl.textContent = cs;
+      updateRing(elapsed);
       rafId = requestAnimationFrame(tick);
     }
 
     function updateLapList() {
       lapsEl.innerHTML = '';
+      if (laps.length === 0) {
+        lapsEl.appendChild(emptyMsg);
+        lapsHeader.style.display = 'none';
+        return;
+      }
+      lapsHeader.style.display = 'flex';
       const times = laps.map(l => l.split);
       const min = Math.min(...times);
       const max = Math.max(...times);
       [...laps].reverse().forEach(lap => {
+        const isFastest = laps.length > 1 && lap.split === min;
+        const isSlowest = laps.length > 1 && lap.split === max;
         const li = document.createElement('div');
-        li.className = 'lap-item' +
-          (laps.length > 1 && lap.split === min ? ' fastest' : '') +
-          (laps.length > 1 && lap.split === max ? ' slowest' : '');
+        li.className = 'lap-item' + (isFastest ? ' fastest' : isSlowest ? ' slowest' : '');
         const { time: lt, cs: lcs } = fmt(lap.total);
         const { time: st, cs: scs } = fmt(lap.split);
+        const tag = isFastest
+          ? '<span class="tag tag-fast">Best</span>'
+          : isSlowest
+          ? '<span class="tag tag-slow">Slow</span>'
+          : '';
         li.innerHTML = `
-          <span class="lap-no">Lap ${lap.no}</span>
-          <span class="lap-split">${st}.${scs}</span>
-          <span class="lap-time">${lt}.${lcs}</span>
+          <span class="lap-badge">${lap.no}</span>
+          <span class="lap-split">${st}<span style="opacity:.5">.${scs}</span></span>
+          <span class="lap-total">${lt}<span style="opacity:.5">.${lcs}</span></span>
+          <span class="lap-tag">${tag}</span>
         `;
         lapsEl.appendChild(li);
       });
@@ -192,23 +438,24 @@
     btnStart.addEventListener('click', () => {
       if (!running) {
         startTime = Date.now() - elapsed;
-        if (lapStart === 0) lapStart = startTime;
         rafId = requestAnimationFrame(tick);
         running = true;
         btnStart.textContent = 'Stop';
         btnStart.classList.add('running');
+        dotEl.classList.remove('stopped');
+        labelEl.textContent = 'Running';
       } else {
         cancelAnimationFrame(rafId);
         running = false;
         btnStart.textContent = 'Start';
         btnStart.classList.remove('running');
+        dotEl.classList.add('stopped');
+        labelEl.textContent = 'Paused';
       }
     });
 
     btnLap.addEventListener('click', () => {
       if (!running) return;
-      const now = Date.now();
-      const total = now - startTime + elapsed - (elapsed > 0 ? 0 : 0);
       const totalMs = elapsed;
       const splitMs = laps.length === 0
         ? totalMs
@@ -222,13 +469,17 @@
       running = false;
       elapsed = 0;
       startTime = 0;
-      lapStart = 0;
       laps.length = 0;
       timeEl.textContent = '00:00';
       msEl.textContent = '00';
       btnStart.textContent = 'Start';
       btnStart.classList.remove('running');
+      dotEl.classList.add('stopped');
+      labelEl.textContent = 'Ready';
+      ringEl.style.strokeDashoffset = CIRCUMFERENCE;
       lapsEl.innerHTML = '';
+      lapsEl.appendChild(emptyMsg);
+      lapsHeader.style.display = 'none';
     });
   </script>
 </body>
