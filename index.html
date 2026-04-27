@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ストップウォッチ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0f0f1a;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: #888;
+      margin-bottom: 2.5rem;
+    }
+
+    .display {
+      font-size: clamp(3rem, 12vw, 6rem);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+      color: #e8e8ff;
+      text-shadow: 0 0 40px rgba(130, 100, 255, 0.5);
+      margin-bottom: 2.5rem;
+      font-weight: 300;
+    }
+
+    .display .ms {
+      font-size: 0.55em;
+      color: #aaa;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1.2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    button {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    button:active { transform: scale(0.93); }
+
+    #btn-start {
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(124, 58, 237, 0.5);
+    }
+
+    #btn-start.running {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      box-shadow: 0 4px 20px rgba(220, 38, 38, 0.5);
+    }
+
+    #btn-lap {
+      background: rgba(255,255,255,0.08);
+      color: #ccc;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    #btn-reset {
+      background: rgba(255,255,255,0.08);
+      color: #ccc;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .laps {
+      width: min(420px, 90vw);
+      max-height: 280px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #444 transparent;
+    }
+
+    .laps::-webkit-scrollbar { width: 4px; }
+    .laps::-webkit-scrollbar-thumb { background: #444; border-radius: 2px; }
+
+    .lap-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      font-size: 0.95rem;
+      font-variant-numeric: tabular-nums;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .lap-item:first-child { border-top: 1px solid rgba(255,255,255,0.07); }
+    .lap-item .lap-no { color: #888; }
+    .lap-item .lap-split { color: #aaa; font-size: 0.85em; }
+    .lap-item .lap-time { color: #e8e8ff; }
+
+    .lap-item.fastest .lap-time { color: #34d399; }
+    .lap-item.slowest  .lap-time { color: #f87171; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <h1>Stopwatch</h1>
+
+  <div class="display">
+    <span id="time">00:00</span><span class="ms">.<span id="ms">00</span></span>
+  </div>
+
+  <div class="controls">
+    <button id="btn-lap">Lap</button>
+    <button id="btn-start">Start</button>
+    <button id="btn-reset">Reset</button>
+  </div>
+
+  <div class="laps" id="laps"></div>
+
+  <script>
+    let startTime = 0;
+    let elapsed = 0;
+    let rafId = null;
+    let running = false;
+    let lapStart = 0;
+    const laps = [];
+
+    const btnStart = document.getElementById('btn-start');
+    const btnLap   = document.getElementById('btn-lap');
+    const btnReset = document.getElementById('btn-reset');
+    const timeEl   = document.getElementById('time');
+    const msEl     = document.getElementById('ms');
+    const lapsEl   = document.getElementById('laps');
+
+    function fmt(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      const cs = Math.floor((ms % 1000) / 10);
+      return {
+        time: `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`,
+        cs: String(cs).padStart(2,'0'),
+      };
+    }
+
+    function tick() {
+      elapsed = Date.now() - startTime;
+      const { time, cs } = fmt(elapsed);
+      timeEl.textContent = time;
+      msEl.textContent = cs;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function updateLapList() {
+      lapsEl.innerHTML = '';
+      const times = laps.map(l => l.split);
+      const min = Math.min(...times);
+      const max = Math.max(...times);
+      [...laps].reverse().forEach(lap => {
+        const li = document.createElement('div');
+        li.className = 'lap-item' +
+          (laps.length > 1 && lap.split === min ? ' fastest' : '') +
+          (laps.length > 1 && lap.split === max ? ' slowest' : '');
+        const { time: lt, cs: lcs } = fmt(lap.total);
+        const { time: st, cs: scs } = fmt(lap.split);
+        li.innerHTML = `
+          <span class="lap-no">Lap ${lap.no}</span>
+          <span class="lap-split">${st}.${scs}</span>
+          <span class="lap-time">${lt}.${lcs}</span>
+        `;
+        lapsEl.appendChild(li);
+      });
+    }
+
+    btnStart.addEventListener('click', () => {
+      if (!running) {
+        startTime = Date.now() - elapsed;
+        if (lapStart === 0) lapStart = startTime;
+        rafId = requestAnimationFrame(tick);
+        running = true;
+        btnStart.textContent = 'Stop';
+        btnStart.classList.add('running');
+      } else {
+        cancelAnimationFrame(rafId);
+        running = false;
+        btnStart.textContent = 'Start';
+        btnStart.classList.remove('running');
+      }
+    });
+
+    btnLap.addEventListener('click', () => {
+      if (!running) return;
+      const now = Date.now();
+      const total = now - startTime + elapsed - (elapsed > 0 ? 0 : 0);
+      const totalMs = elapsed;
+      const splitMs = laps.length === 0
+        ? totalMs
+        : totalMs - laps[laps.length - 1].total;
+      laps.push({ no: laps.length + 1, total: totalMs, split: splitMs });
+      updateLapList();
+    });
+
+    btnReset.addEventListener('click', () => {
+      cancelAnimationFrame(rafId);
+      running = false;
+      elapsed = 0;
+      startTime = 0;
+      lapStart = 0;
+      laps.length = 0;
+      timeEl.textContent = '00:00';
+      msEl.textContent = '00';
+      btnStart.textContent = 'Start';
+      btnStart.classList.remove('running');
+      lapsEl.innerHTML = '';
+    });
+  </script>
+</body>
+</html>
